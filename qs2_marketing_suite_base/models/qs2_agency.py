@@ -14,6 +14,6 @@ class Qs2Agency(models.Model):
     active = fields.Boolean(default=True)
     note = fields.Text(string="Note")
 
-    _sql_constraints = [
-        ("name_unique", "unique(name)", "Esiste già un'agenzia con questo nome."),
-    ]
+    _name_unique = models.Constraint(
+        "unique(name)", "Esiste già un'agenzia con questo nome.",
+    )

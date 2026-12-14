@@ -101,10 +101,10 @@ class LeadWebhookMain(http.Controller):
             "qs2.lead.routing.rule"
         ].sudo().route(lead_vals_for_routing)
         if not routed_user_id:
-            param = request.env["ir.config_parameter"].sudo().get_param(
+            param = request.env["ir.config_parameter"].sudo().get_int(
                 "qs2_lead_webhook.default_user_id"
             )
-            routed_user_id = int(param) if param and param.isdigit() else False
+            routed_user_id = param if param > 0 else False
 
         # Build vals — solo None/False skippati così Odoo applica i default
         vals = {
@@ -169,9 +169,9 @@ class LeadWebhookMain(http.Controller):
             return "Error - contact not found"
 
         lead = leads[0]
-        chatbot_tag = request.env["ir.config_parameter"].sudo().get_param("CHATBOT_TAG")
-        if chatbot_tag and chatbot_tag.isdigit() and int(chatbot_tag) > 0:
-            lead.sudo().write({"tag_ids": [(4, int(chatbot_tag))]})
+        chatbot_tag = request.env["ir.config_parameter"].sudo().get_int("CHATBOT_TAG")
+        if chatbot_tag > 0:
+            lead.sudo().write({"tag_ids": [(4, chatbot_tag)]})
         else:
             body = (
                 "Il Chatbot vorrebbe inserire in target questo lead, "
@@ -280,7 +280,7 @@ class LeadWebhookMain(http.Controller):
 
     def _get_email_blocklist(self):
         """CSV in ir.config_parameter `qs2_lead_webhook.email_blocklist`."""
-        raw = request.env["ir.config_parameter"].sudo().get_param(
+        raw = request.env["ir.config_parameter"].sudo().get_str(
             "qs2_lead_webhook.email_blocklist", default=""
         )
         return {e.strip().lower() for e in raw.split(",") if e.strip()}

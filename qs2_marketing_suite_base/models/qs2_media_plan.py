@@ -132,13 +132,10 @@ class Qs2MediaPlan(models.Model):
         compute="_compute_display_name", store=True,
     )
 
-    _sql_constraints = [
-        (
-            "unique_plan",
-            "unique(campaign_id, source_id, medium_id, brand_id, year, month, company_id)",
-            "Esiste già un piano media per questa combinazione.",
-        ),
-    ]
+    _unique_plan = models.Constraint(
+        "unique(campaign_id, source_id, medium_id, brand_id, year, month, company_id)",
+        "Esiste già un piano media per questa combinazione.",
+    )
 
     # ------------------------------------------------------------------
     # Compute

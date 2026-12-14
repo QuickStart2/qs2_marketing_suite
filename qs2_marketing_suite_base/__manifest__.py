@@ -8,13 +8,13 @@
         - Metriche automatiche: CPL, CPC, CTR, CPA, ROAS, CPM
         - Funnel completo: Impression → Click → Lead → Conversione → Revenue
     """,
-    "version": "19.0.1.0.1",
+    "version": "20.0.1.0.0",
     "category": "Marketing",
     "author": "QuickStart2, Leonardo Guerra",
     "license": "AGPL-3",
     "depends": ["base", "utm", "crm", "sales_team"],
     "data": [
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         "views/qs2_brand_views.xml",
         "views/qs2_agency_views.xml",
         "views/qs2_media_plan_views.xml",

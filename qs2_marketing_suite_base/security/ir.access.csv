@@ -1,0 +1,7 @@
+id,name,model_id,group_id/id,operation,domain
+access_qs2_brand_user,qs2.brand.user,qs2.brand,base.group_user,cru,
+access_qs2_media_plan_user,qs2.media.plan.user,qs2.media.plan,base.group_user,crud,
+access_qs2_ad_user,qs2.ad.user,qs2.ad,base.group_user,crud,
+access_qs2_agency_user,qs2.agency.user,qs2.agency,base.group_user,cru,
+access_qs2_rating_criterion_user,qs2.lead.rating.criterion.user,qs2.lead.rating.criterion,base.group_user,r,
+access_qs2_rating_criterion_manager,qs2.lead.rating.criterion.manager,qs2.lead.rating.criterion,sales_team.group_sale_manager,crud,

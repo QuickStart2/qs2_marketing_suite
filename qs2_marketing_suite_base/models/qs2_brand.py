@@ -17,9 +17,9 @@ class Qs2Brand(models.Model):
         compute="_compute_media_plan_count", string="N. Piani"
     )
 
-    _sql_constraints = [
-        ("name_unique", "unique(name)", "Esiste già un brand con questo nome."),
-    ]
+    _name_unique = models.Constraint(
+        "unique(name)", "Esiste già un brand con questo nome.",
+    )
 
     @api.depends("media_plan_ids")
     def _compute_media_plan_count(self):
