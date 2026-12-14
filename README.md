@@ -51,26 +51,54 @@ Sul lead aggiunge il tab **Marketing Insights** con la filiera completa (brand, 
 ---
 
 ### `qs2_lead_webhook` — Lead Webhook
-**v20.0.1.0.0 · dipende da:** `base`, `crm`, `sales_team`, `project`, `hr_recruitment`, `qs2_marketing_suite_base`
+**v20.0.1.1.0 · dipende da:** `base`, `crm`, `sales_team`, `project`, `hr_recruitment`, `qs2_marketing_suite_base`
 
 La porta d'ingresso dei lead. Espone 4 endpoint HTTP POST che permettono a sistemi esterni (Make/Integromat, chatbot, form di landing page) di creare record in Odoo. Mappa i parametri sui campi UTM standard **e** sui campi marketing QS2, poi un motore di regole (`qs2.lead.routing.rule`, configurabile da *CRM > Configurazione > Routing lead webhook*) assegna venditore e team senza hard-codare nulla nel controller.
 
 | Endpoint | Auth | Cosa fa | Stato |
 |----------|------|---------|-------|
-| `POST /crm_lead_form/` | `public` | Crea un lead CRM da form esterno | Funzionante |
-| `POST /crm_update_chatbot/` | `public` | Aggiorna un lead esistente identificato per telefono | Funzionante |
-| `POST /assist_excel_form/` | `public` | Crea un `project.task` da Excel/form | Funzionante |
-| `POST /crm_hr_form/` | `public` | Crea una candidatura HR (`hr.applicant`) | Funzionante |
+| `POST /crm_lead_form/` | `public` + token | Crea un lead CRM da form esterno | Funzionante |
+| `POST /crm_update_chatbot/` | `public` + token | Aggiorna un lead esistente identificato per telefono | Funzionante |
+| `POST /assist_excel_form/` | `public` + token | Crea un `project.task` da Excel/form | Funzionante |
+| `POST /crm_hr_form/` | `public` + token | Crea una candidatura HR (`hr.applicant`) | Funzionante |
+
+**Token condiviso** (da 20.0.1.1.0). Si attiva valorizzando il parametro di sistema `qs2_lead_webhook.token` (*Impostazioni > Tecnico > Parametri di sistema*) con una stringa lunga e casuale. Da quel momento ogni chiamata, su tutti e 4 gli endpoint, deve inviare lo stesso valore nel parametro POST `token`, altrimenti riceve **403** `Error - invalid token` e non crea nulla. Il token non viene mai scritto nelle descrizioni o nelle note dei record. Con il parametro vuoto il controllo è spento e gli endpoint restano aperti come prima.
 
 > [!WARNING]
-> **Tutti e 4 gli endpoint sono `auth="public"` con `csrf=False` e nessun token, firma o segreto condiviso.** Chiunque conosca l'URL può creare record, e la creazione avviene in `sudo()`. C'è anche un vettore di spam sulle anagrafiche: gli endpoint fanno get-or-create di `utm.source`, `utm.medium`, `utm.campaign` e `qs2.brand`, quindi POST ripetute possono gonfiare le tabelle di configurazione. Da mettere dietro reverse proxy con IP allowlist, rate limiting o token condiviso prima di esporre in produzione.
+> Gli endpoint restano `auth="public"` con `csrf=False` e creano in `sudo()`: il token è un segreto condiviso, non un'autenticazione forte. Mandalo solo in HTTPS, nel corpo della POST e non nell'URL, che finisce nei log. C'è anche un vettore di spam sulle anagrafiche: gli endpoint fanno get-or-create di `utm.source`, `utm.medium`, `utm.campaign` e `qs2.brand`, quindi chi ha il token può gonfiare le tabelle di configurazione. Se il token esce, cambialo nel parametro di sistema.
+
+**Parametri di `/crm_lead_form/`** (form `application/x-www-form-urlencoded` o multipart):
+
+| Parametro | Campo del lead |
+|-----------|----------------|
+| `nome_e_cognome` o `name` | Opportunità (obbligatorio) |
+| `email` | Email |
+| `cellulare` o `phone` | Telefono |
+| `nome_azienda` o `partner_name` | Nome azienda |
+| `ruolo` o `function` | Posizione lavorativa |
+| `citta` o `city`, `street`, `provincia` o `state`, `cap` o `zip`, `paese` o `country` | Indirizzo |
+| `lingua` o `lang` | Lingua |
+| `utm_source`, `utm_medium`, `utm_campaign` | Origine, Mezzo, Campagna (creati se non esistono) |
+| `iniziativa` o `utm_term`, `agenzia`, `brand`, `ad_ref` | Campi marketing QS2 |
+| `fatturato`, `cosa_vorresti_ottenere` | In testa alla descrizione, con etichetta |
+| `token` | Token condiviso, se attivo |
+| qualunque altro | In descrizione come `chiave: valore` |
 
 **Da sapere:**
 - Se nessuna regola matcha e non è impostato il parametro `qs2_lead_webhook.default_user_id`, il lead resta **senza venditore**, quindi disponibile per l'assegnazione automatica del team. (Fino alla 19.0.1.0.0 ereditava il default di `crm.lead` e finiva assegnato al *Public user*, sparendo dall'assegnazione: corretto in 19.0.1.0.1.)
 - Le regole di routing possono filtrare su **paese, provincia, CAP, lingua, origine UTM, brand e iniziativa**. Il paese va inviato come **codice ISO2** (`IT`, `FR`) o nome inglese; se assente ma la provincia è nota, viene dedotto da quella. La lingua è normalizzata contro quelle installate (`it` → `it_IT`).
-- `description` del lead contiene un **dump integrale della POST** (tutti i parametri valorizzati, mappati e non): utile come audit, ma occhio a cosa ci finisce dentro.
+- `description` del lead si apre con **Fatturato** e **Cosa vorresti ottenere** (se inviati), poi riporta un **dump della POST**: tutti gli altri parametri valorizzati, mappati e non, token escluso. Utile come audit, ma occhio a cosa ci finisce dentro.
 - `/assist_excel_form/` crea `project.task` (richiede `project`, già in `depends`). Se è installata l'app FSM Enterprise, valorizza anche il *modello di foglio di lavoro*; su Community quel campo viene semplicemente ignorato. I dati extra del form finiscono nella descrizione del task.
 - `/crm_hr_form/` crea `hr.applicant` (richiede `hr_recruitment`, già in `depends`). Il nome del candidato in Selezione del Personale è `nome_candidatura` (fallback su `nome_e_cognome`); origine su campi UTM standard; il resto del form nelle note della candidatura.
+
+### Collegamento da Zapier o Make
+
+Gli endpoint leggono i dati come **form**, non come JSON.
+
+- **Zapier**: azione *Webhooks by Zapier* → *POST*. URL `https://<dominio-odoo>/crm_lead_form/`, **Payload Type `form`**, in *Data* una riga per parametro (`token`, `nome_e_cognome`, `email`, …) mappata sui campi del trigger. Con `json` Odoo non vede i parametri e risponde `Error`.
+- **Make**: modulo *HTTP → Make a request*, metodo POST, *Body type* `application/x-www-form-urlencoded`.
+
+Risposte: `OK <id>` se il record è creato, `OK BLOCKED` se l'email è nella blocklist, `Error` (HTTP 200) se manca il nome, **403** se il token manca o è sbagliato. Zapier e Make segnalano come errore solo il 403: per intercettare anche `Error` serve un filtro sul testo della risposta.
 
 ---
 
@@ -80,7 +108,7 @@ Basta installare `qs2_lead_webhook`, che porta con sé `qs2_marketing_suite_base
 
 ## Sicurezza
 
-- **`qs2_lead_webhook`** — 4 endpoint `auth="public"`, `csrf=False`, senza token, che creano record in `sudo()`. Metti reverse proxy + IP allowlist o token condiviso.
+- **`qs2_lead_webhook`** — 4 endpoint `auth="public"`, `csrf=False`, che creano record in `sudo()`. Attiva il token condiviso (`qs2_lead_webhook.token`) prima di esporli: con il parametro vuoto sono aperti a chiunque conosca l'URL.
 
 ## Note di sviluppo
 

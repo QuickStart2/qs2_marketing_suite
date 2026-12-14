@@ -4,6 +4,10 @@ Espone due endpoint POST:
 - /crm_lead_form/  : creazione lead da landing page o form esterno
 - /crm_update_chatbot/ : tagging lead esistente da chatbot
 
+Se il parametro di sistema `qs2_lead_webhook.token` è valorizzato, ogni
+chiamata deve inviare lo stesso valore nel parametro POST `token`
+(vedi `common.check_token`).
+
 I lead vengono creati su `crm.lead` usando esclusivamente i campi standard
 Odoo + i campi aggiunti da `qs2_marketing_suite_base` (qs2_ad_id, qs2_brand_id,
 qs2_agency_id, qs2_initiative). Nessun campo `x_studio_*` legacy.
@@ -18,16 +22,30 @@ from markupsafe import Markup
 from odoo import http
 from odoo.http import request
 
+from .common import check_token, form_items
+
 _logger = logging.getLogger(__name__)
+
+# Campi del form riportati in testa alla descrizione del lead, con etichetta.
+DESCRIPTION_FIELDS = [
+    ("fatturato", "Fatturato"),
+    ("cosa_vorresti_ottenere", "Cosa vorresti ottenere"),
+]
 
 class LeadWebhookMain(http.Controller):
 
     @http.route("/crm_lead_form/", auth="public", methods=["POST"], csrf=False)
     def crm_lead_form(self, **post):
+        denied = check_token(post)
+        if denied:
+            return denied
+
         # Dati anagrafici
         name = post.get("nome_e_cognome") or post.get("name")
         email = post.get("email")
         phone = post.get("cellulare") or post.get("phone")
+        partner_name = post.get("nome_azienda") or post.get("partner_name")
+        function = post.get("ruolo") or post.get("function")
         city = post.get("citta") or post.get("city")
         street = post.get("street")
         provincia = post.get("provincia") or post.get("state")
@@ -78,13 +96,7 @@ class LeadWebhookMain(http.Controller):
             if ad:
                 qs2_ad_id = ad.id
 
-        # Descrizione: serializzazione di tutti i campi extra ricevuti.
-        # Utile per debug / dati custom non mappati nello schema qs2.
-        # Il POST è anonimo: chiavi e valori vanno nell'HTML come testo escapato,
-        # una riga per campo.
-        description = Markup("<br>\n").join(
-            Markup("%s: %s") % (k, v) for k, v in post.items() if v
-        )
+        description = self._build_description(post)
 
         # Routing del lead: prima regola che matcha
         # (qs2.lead.routing.rule), poi fallback al parametro globale.
@@ -112,6 +124,8 @@ class LeadWebhookMain(http.Controller):
             "type": "opportunity",
             "email_from": email,
             "phone": phone,
+            "partner_name": partner_name,
+            "function": function,
             "city": city,
             "street": street,
             "zip": cap,
@@ -143,6 +157,10 @@ class LeadWebhookMain(http.Controller):
     # ------------------------------------------------------------------
     @http.route("/crm_update_chatbot/", auth="public", methods=["POST"], csrf=False)
     def crm_update_chatbot(self, **post):
+        denied = check_token(post)
+        if denied:
+            return denied
+
         name = post.get("userName")
         phone = post.get("userNumber")
 
@@ -189,6 +207,25 @@ class LeadWebhookMain(http.Controller):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+    def _build_description(self, post):
+        """Descrizione del lead (HTML).
+
+        In testa i campi di DESCRIPTION_FIELDS con un'etichetta leggibile, poi
+        tutti gli altri campi ricevuti come `chiave: valore` (audit dei dati
+        del form, token escluso). Il POST è anonimo: chiavi e valori vanno
+        nell'HTML come testo escapato, una riga per campo.
+        """
+        lines = [
+            Markup("<b>%s:</b> %s") % (label, post[key])
+            for key, label in DESCRIPTION_FIELDS
+            if post.get(key)
+        ]
+        lines += [
+            Markup("%s: %s") % (key, value)
+            for key, value in form_items(post, exclude=[k for k, _label in DESCRIPTION_FIELDS])
+        ]
+        return Markup("<br>\n").join(lines)
+
     def _get_or_create_record(self, model, field, value):
         """Cerca un record per `field=value`, se non esiste lo crea.
         Ritorna l'ID (0 se value è falsy o il modello non esiste).

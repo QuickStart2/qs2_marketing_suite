@@ -3,11 +3,16 @@ from markupsafe import Markup
 from odoo import http
 from odoo.http import request
 
+from .common import check_token, form_items
+
 
 class LeadWebhookAssist(http.Controller):
 
     @http.route("/assist_excel_form/", auth="public", methods=["POST"], csrf=False)
     def assist_excel_form(self, **post):
+        denied = check_token(post)
+        if denied:
+            return denied
 
         titolo_intervento = post.get("titolo_intervento")
         tipologia_intervento = post.get("tipologia_intervento")
@@ -20,7 +25,7 @@ class LeadWebhookAssist(http.Controller):
         # Chiavi e valori arrivano da un POST anonimo: nella descrizione (HTML)
         # vanno come testo escapato, mai come markup.
         description = Markup("").join(
-            Markup("%s: %s\n<br>") % (field, value) for field, value in post.items() if value
+            Markup("%s: %s\n<br>") % (field, value) for field, value in form_items(post)
         )
 
         if not nome_cliente:

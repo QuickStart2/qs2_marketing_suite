@@ -10,8 +10,11 @@
         - POST /crm_update_chatbot/   — Aggiorna lead da chatbot
         - POST /assist_excel_form/    — Crea task di progetto
         - POST /crm_hr_form/          — Crea candidatura HR
+
+        Token condiviso opzionale: parametro di sistema qs2_lead_webhook.token,
+        da inviare nel parametro POST `token`.
     """,
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Sales",
     "author": "QuickStart2, Leonardo Guerra",
     "license": "AGPL-3",

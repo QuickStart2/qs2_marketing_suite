@@ -5,6 +5,8 @@ from markupsafe import Markup
 from odoo import http
 from odoo.http import request
 
+from .common import check_token, form_items
+
 _logger = logging.getLogger(__name__)
 
 
@@ -12,6 +14,9 @@ class LeadWebhookHR(http.Controller):
 
     @http.route("/crm_hr_form/", auth="public", methods=["POST"], csrf=False)
     def crm_hr_form(self, **post):
+        denied = check_token(post)
+        if denied:
+            return denied
 
         name = post.get("nome_e_cognome")
         citta = post.get("citta")
@@ -59,9 +64,8 @@ class LeadWebhookHR(http.Controller):
         lines = []
         if citta:
             lines.append(Markup("<b>Città:</b> %s") % citta)
-        for key, value in post.items():
-            if value:
-                lines.append(Markup("<b>%s:</b> %s") % (key, value))
+        for key, value in form_items(post):
+            lines.append(Markup("<b>%s:</b> %s") % (key, value))
         if not lines:
             return False
         return Markup("<br/>").join(lines)
