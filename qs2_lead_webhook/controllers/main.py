@@ -52,6 +52,13 @@ class LeadWebhookMain(http.Controller):
         cap = (post.get("cap") or post.get("zip") or "").strip() or False
         paese = post.get("paese") or post.get("country") or post.get("country_code")
         lingua = post.get("lingua") or post.get("lang")
+        # Letti dal form e messi in campi propri, non solo in descrizione:
+        # sono i tre dati che servono a colpo d'occhio sulla scheda.
+        obiettivo = post.get("cosa_vorresti_ottenere") or post.get("obiettivo")
+        fatturato = post.get("fatturato")
+        data_arrivo = (
+            post.get("data_ingresso") or post.get("data") or post.get("entry_date")
+        )
 
         # UTM / origine
         utm_source = post.get("utm_source")
@@ -141,6 +148,12 @@ class LeadWebhookMain(http.Controller):
             "qs2_brand_id": brand_id or False,
             "qs2_agency_id": agency_id or False,
             "qs2_ad_id": qs2_ad_id,
+            "qs2_goal": obiettivo,
+            "qs2_revenue_band": fatturato,
+            # Il nome di battesimo e la data li completa crm.lead.create, che
+            # copre anche i lead che non passano da qui (import, inserimento
+            # a mano): la regola sta in un posto solo.
+            "qs2_entry_date_raw": data_arrivo,
         }
         vals = {k: v for k, v in vals.items() if v not in (None, "", 0)}
         # user_id va passato sempre, anche a False: se la chiave manca, Odoo

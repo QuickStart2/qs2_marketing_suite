@@ -29,6 +29,7 @@
     "data": [
         "security/ir.access.csv",
         "views/lead_routing_rule_views.xml",
+        "views/crm_lead_views.xml",
     ],
     "installable": True,
 }
