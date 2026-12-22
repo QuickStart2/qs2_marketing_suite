@@ -2,32 +2,49 @@
 <odoo>
 
     <!-- I dati che servono a colpo d'occhio quando il lead arriva.
-         Prima stavano in fondo alla descrizione, dove si confondono con
-         tutto il resto: qui stanno in cima, accanto a mail e telefono. -->
+
+         Prima stavano in fondo alla descrizione, dove si confondono con tutto
+         il resto. Qui stanno in cima, accanto a mail e telefono.
+
+         Attenzione all'aggancio: Odoo tiene azienda, contatto, ruolo e citta'
+         nella scheda «Extra Info», dentro i gruppi «Company Information» e
+         «Contact Information», che portano `groups="base.group_no_one"` — per
+         chi non ha le funzioni tecniche arrivano con `invisible="1"`. Un campo
+         appeso a `contact_name` sparisce insieme a loro, e `description` non e'
+         nel corpo della scheda ma nella pagina «Notes». Per stare davvero fra i
+         dati principali ci si aggancia al gruppo `lead_partner`. -->
     <record id="crm_lead_view_form_qs2_ingresso" model="ir.ui.view">
         <field name="name">crm.lead.form.qs2.ingresso</field>
         <field name="model">crm.lead</field>
         <field name="inherit_id" ref="crm.crm_lead_view_form"/>
         <field name="arch" type="xml">
 
-            <!-- Il nome di battesimo accanto al contatto: e' quello che
-                 usano i messaggi automatici. -->
-            <field name="contact_name" position="after">
+            <!-- Identita' e provenienza, sotto mail e telefono. Ogni campo
+                 compare solo se ha un valore: su un lead inserito a mano la
+                 scheda resta quella di prima. -->
+            <xpath expr="//group[@name='lead_partner']/field[@name='lost_reason_id']"
+                   position="before">
+                <field name="partner_name" string="Azienda"
+                       invisible="not partner_name"/>
+                <field name="contact_name" string="Contatto"
+                       invisible="not contact_name"/>
                 <field name="qs2_first_name" readonly="1"
                        invisible="not qs2_first_name"/>
-            </field>
-
-            <field name="email_from" position="after">
+                <field name="function" string="Ruolo"
+                       invisible="not function"/>
+                <field name="city" string="Città"
+                       invisible="not city"/>
                 <field name="qs2_entry_date" readonly="1"
                        invisible="not qs2_entry_date"/>
-            </field>
+            </xpath>
 
-            <xpath expr="//field[@name='description']" position="before">
+            <!-- Cosa vorrebbe ottenere e fatturato: larghi, subito sotto i due
+                 gruppi, non in una scheda secondaria. -->
+            <xpath expr="//notebook" position="before">
                 <group string="Dalla richiesta" name="qs2_ingresso"
                        invisible="not qs2_goal and not qs2_revenue_band">
-                    <field name="qs2_goal" nolabel="0"/>
-                    <field name="qs2_revenue_band"
-                           invisible="not qs2_revenue_band"/>
+                    <field name="qs2_goal"/>
+                    <field name="qs2_revenue_band"/>
                 </group>
             </xpath>
         </field>
@@ -43,6 +60,12 @@
             <field name="contact_name" position="after">
                 <field name="qs2_entry_date" optional="show"/>
                 <field name="qs2_goal" optional="hide"/>
+            </field>
+
+            <!-- La citta' in elenco c'e' gia', ma nascosta fra le colonne
+                 facoltative: si accende, non si duplica. -->
+            <field name="city" position="attributes">
+                <attribute name="optional">show</attribute>
             </field>
         </field>
     </record>
