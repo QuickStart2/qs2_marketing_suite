@@ -14,7 +14,7 @@
         Token condiviso opzionale: parametro di sistema qs2_lead_webhook.token,
         da inviare nel parametro POST `token`.
     """,
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.2.1",
     "category": "Sales",
     "author": "QuickStart2, Leonardo Guerra",
     "license": "OPL-1",

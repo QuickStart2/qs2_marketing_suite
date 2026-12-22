@@ -89,8 +89,10 @@ class Lead(models.Model):
         if not intero and not vals.get("partner_id"):
             candidato = (vals.get("name") or "").strip()
             if self._qs2_looks_like_person(candidato):
-                intero = candidato
-                vals["contact_name"] = candidato
+                intero = self._qs2_contact_from_title(
+                    candidato, vals.get("partner_name")
+                )
+                vals["contact_name"] = intero
 
         if intero and not vals.get("qs2_first_name"):
             nome = self._qs2_split_first_name(intero)
@@ -111,6 +113,12 @@ class Lead(models.Model):
         Serve a non travasare nel contatto un titolo di opportunita'. Si
         escludono le stringhe con separatori da titolo, cifre, simboli o
         troppe parole.
+
+        La virgola si ammette: «Rossi, Anna» e «Mood srls, Paolo» sono nomi,
+        e scartarle rendeva irraggiungibile la forma «Cognome, Nome» che
+        `_qs2_split_first_name` sa gia' leggere. Si chiede pero' che le due
+        parti siano corte — al piu' due parole ciascuna — perche' «Fantinelli,
+        percorso di coaching» non e' il nome di nessuno.
         """
         testo = (testo or "").strip()
         if not testo or len(testo) > 60:
@@ -119,10 +127,47 @@ class Lead(models.Model):
             return False
         if any(c.isdigit() for c in testo):
             return False
-        parole = testo.split()
+        if testo.count(",") > 1:
+            return False
+        if "," in testo:
+            lati = [lato.strip() for lato in testo.split(",")]
+            if not all(lati) or any(len(lato.split()) > 2 for lato in lati):
+                return False
+        parole = testo.replace(",", " ").split()
         if not 1 <= len(parole) <= 4:
             return False
-        return all(p.replace("'", "").replace("-", "").isalpha() for p in parole)
+        # Il punto ci sta: «Anna M. Rossi», e le sigle societarie della forma
+        # «Mood S.R.L.S., Paolo», che vanno riconosciute per poterle separare.
+        return all(
+            p.replace("'", "").replace("-", "").replace(".", "").isalpha()
+            for p in parole
+        )
+
+    @api.model
+    def _qs2_contact_from_title(self, titolo, azienda):
+        """Che cosa mettere nel contatto, partendo dal titolo del lead.
+
+        Il titolo arriva in due forme che la virgola non distingue:
+        «Cognome, Nome», che e' tutta la persona, e «Azienda, Persona», che
+        nasce dai form in cui il nome dell'azienda precede il referente.
+
+        Si sceglie con un dato certo invece che a naso: se la parte prima
+        della virgola e' l'azienda che il form ha gia' mandato per conto suo,
+        allora il contatto e' solo quello che viene dopo. Negli altri casi il
+        titolo e' il nome della persona e si prende per intero.
+        """
+        titolo = (titolo or "").strip()
+        azienda = (azienda or "").strip()
+        if not azienda or "," not in titolo:
+            return titolo
+        testa, coda = (parte.strip() for parte in titolo.split(",", 1))
+
+        def _nudo(valore):
+            return re.sub(r"[^a-z0-9]", "", valore.lower())
+
+        if coda and _nudo(testa) == _nudo(azienda):
+            return coda
+        return titolo
 
     @api.model
     def _qs2_split_first_name(self, intero):

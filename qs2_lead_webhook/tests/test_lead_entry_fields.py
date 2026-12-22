@@ -82,3 +82,57 @@ class TestLeadEntryFields(TransactionCase):
     def test_le_viste_del_lead_si_aprono(self):
         for tipo in ("form", "list", "search"):
             self.env["crm.lead"].get_view(view_type=tipo)
+
+
+@tagged("post_install", "-at_install")
+class TestNomeConLaVirgola(TransactionCase):
+    """La virgola nel titolo del lead: «Cognome, Nome» e «Azienda, Persona».
+
+    Il 22/12, mandando «Rossi, Anna» al webhook di produzione, contatto e nome
+    restavano vuoti. `_qs2_split_first_name` sapeva leggere «Cognome, Nome» —
+    e c'era pure un collaudo che lo dimostrava — ma non ci arrivava mai:
+    `_qs2_looks_like_person` scartava qualunque stringa con una virgola, perche'
+    «Rossi,» non e' alfabetico. Un collaudo giusto sulla giuntura sbagliata.
+    """
+
+    def _crea(self, **vals):
+        return self.env["crm.lead"].create(vals)
+
+    def test_cognome_virgola_nome(self):
+        lead = self._crea(name="Rossi, Anna")
+        self.assertEqual(lead.contact_name, "Rossi, Anna")
+        self.assertEqual(lead.qs2_first_name, "Anna")
+
+    def test_azienda_virgola_persona(self):
+        """Quando la testa e' l'azienda che il form ha gia' mandato."""
+        lead = self._crea(name="Mood srls, Paolo", partner_name="Mood srls")
+        self.assertEqual(lead.contact_name, "Paolo")
+        self.assertEqual(lead.qs2_first_name, "Paolo")
+
+    def test_azienda_diversa_resta_tutto_il_nome(self):
+        """Se la testa non e' l'azienda, il titolo e' la persona."""
+        lead = self._crea(name="Rossi, Anna", partner_name="Verifica Prod Srl")
+        self.assertEqual(lead.contact_name, "Rossi, Anna")
+        self.assertEqual(lead.qs2_first_name, "Anna")
+
+    def test_azienda_scritta_in_modo_diverso(self):
+        """Il confronto non si fa fermare da punti e maiuscole."""
+        lead = self._crea(name="Mood S.R.L.S., Paolo", partner_name="Mood srls")
+        self.assertEqual(lead.contact_name, "Paolo")
+        self.assertEqual(lead.qs2_first_name, "Paolo")
+
+    def test_titolo_di_opportunita_con_virgola_non_diventa_contatto(self):
+        """«Fantinelli, percorso di coaching» non e' il nome di nessuno."""
+        lead = self._crea(name="Fantinelli, percorso di coaching")
+        self.assertFalse(lead.contact_name)
+        self.assertFalse(lead.qs2_first_name)
+
+    def test_due_virgole_non_sono_un_nome(self):
+        lead = self._crea(name="Studio X, consulenza, 2026")
+        self.assertFalse(lead.contact_name)
+
+    def test_nome_gia_scritto_non_si_tocca(self):
+        lead = self._crea(name="Mood srls, Paolo", partner_name="Mood srls",
+                          contact_name="Paolo Verdi")
+        self.assertEqual(lead.contact_name, "Paolo Verdi")
+        self.assertEqual(lead.qs2_first_name, "Paolo")
