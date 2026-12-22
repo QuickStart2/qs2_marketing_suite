@@ -116,4 +116,5 @@ Basta installare `qs2_lead_webhook`, che porta con sé `qs2_marketing_suite_base
 
 ## Licenza
 
-Tutti i moduli sono **AGPL-3**, coerentemente con il `LICENSE` del repo.
+Tutti i moduli sono **OPL-1** (Odoo Proprietary License v1.0), coerentemente con
+il `LICENSE` del repo.

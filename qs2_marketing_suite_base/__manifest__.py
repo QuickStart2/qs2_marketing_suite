@@ -11,7 +11,7 @@
     "version": "20.0.1.0.0",
     "category": "Marketing",
     "author": "QuickStart2, Leonardo Guerra",
-    "license": "AGPL-3",
+    "license": "OPL-1",
     "depends": ["base", "utm", "crm", "sales_team"],
     "data": [
         "security/ir.access.csv",

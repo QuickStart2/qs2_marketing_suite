@@ -17,7 +17,7 @@
     "version": "20.0.1.1.0",
     "category": "Sales",
     "author": "QuickStart2, Leonardo Guerra",
-    "license": "AGPL-3",
+    "license": "OPL-1",
     "depends": [
         "base",
         "crm",
